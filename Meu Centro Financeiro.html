@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meu Centro Financeiro</title>
+<meta name="claude:search" content="Aplicativo de finanças pessoais em português. Registre renda, despesas, reserva de emergência, investimentos e metas, planeje o salário por porcentagens, simule juros compostos e exporte relatórios. Visual de painel com modo claro e escuro.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#eef2f3;--c:#fff;--t:#132b30;--m:#5b7076;--l:#d8e1e3;--a:#0b6e69;--r:#b4483c;--y:#b7801c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1a1d;--c:#16262a;--t:#e3eeef;--m:#93aaaf;--l:#29393e;--a:#45b8ae;--r:#e68174;--y:#dfae52;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1a1d;--c:#16262a;--t:#e3eeef;--m:#93aaaf;--l:#29393e;--a:#45b8ae;--r:#e68174;--y:#dfae52;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 Figtree,system-ui,sans-serif}
+nav{position:fixed;top:0;bottom:0;left:0;width:200px;background:var(--c);border-right:1px solid var(--l);padding:calc(16px + env(safe-area-inset-top,0px)) 8px;display:flex;flex-direction:column;gap:2px;z-index:5}
+nav button{border:0;background:none;text-align:left;color:var(--m)}nav button.on{background:var(--a);color:var(--c)}
+main{margin-left:200px;padding:20px;max-width:1300px}
+header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:0 0 8px}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0}.g.w{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.k{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:14px;min-width:0}
+.k b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.m,small{color:var(--m)}
+button,input,select{font:inherit;color:var(--t);background:var(--c);border:1px solid var(--l);border-radius:8px;padding:8px 10px}button{cursor:pointer}.p{background:var(--a);color:var(--c);border-color:var(--a)}
+label{display:block;font-size:13px;color:var(--m)}label input,label select{display:block;width:100%}
+.bar{height:10px;background:var(--l);border-radius:9px;overflow:hidden;display:flex;margin:4px 0 12px}.bar i{height:100%;transition:width .4s}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:7px;border-bottom:1px solid var(--l);text-align:left}
+.ch{position:relative;height:260px}dialog{background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(420px,94vw)}dialog label{margin:8px 0}
+@media(max-width:760px){nav{top:auto;right:0;width:auto;flex-direction:row;overflow-x:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--l)}nav button{white-space:nowrap;text-align:center;font-size:12px}main{margin:0;padding:12px 12px 110px}
+button,input,select{min-height:44px;font-size:16px}
+nav button{flex:0 0 76px;min-height:56px;padding:4px 2px;font-size:11px;line-height:1.2;white-space:normal}nav span{display:block;font-size:20px}
+.g:not(.w){grid-template-columns:1fr 1fr;gap:8px}.g>.k{padding:12px}.k b{font-size:18px;overflow-wrap:anywhere}.g label{align-self:end}
+.scroll{overflow:visible}table,tbody,tr,td{display:block;width:100%;white-space:normal}tr:first-child{display:none}tr{border:1px solid var(--l);border-radius:10px;padding:6px 10px;margin-bottom:8px}td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:3px 0;text-align:right}td::before{content:attr(data-h);color:var(--m);text-align:left}}
+</style></head><body>
+<nav></nav>
+<main><header><h1></h1><span><select id="moe" data-cfg="moeda" aria-label="Moeda"><option value="JPY">¥ Iene</option><option value="BRL">R$ Real</option></select> <label style="display:inline">R$ 1 = ¥ <input id="cot" data-cfg="cot" type="number" step="0.01" min="0.01" style="display:inline;width:90px"></label> <input type="month" id="mes" aria-label="Mês"></span></header><small id="st">Carregando seus dados…</small><div id="v"></div></main>
+<dialog><div></div></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PG={ini:'🏠 Painel',lib:'🕊️ Liberdade Financeira',ren:'💵 Renda',des:'🧾 Despesas',pla:'🥧 Plano',res:'🛟 Reserva',inv:'📈 Investir',jur:'🧮 Juros',met:'🎯 Metas',rel:'📊 Relatórios',cfg:'⚙️ Ajustes'};
+const ESS=['Aluguel','Água','Energia elétrica','Internet','Alimentação','Transporte e combustível','Seguro','Telefone'],LAZ=['Academia','Assinaturas','Lazer','Compras pessoais'],CATS=[...ESS,...LAZ,'Outros gastos'];
+const BK=['Gastos essenciais','Lazer e pessoais','Investimentos','Reserva de emergência','Objetivos e outros'];
+const DEF={moeda:'JPY',tema:'',pc:[50,10,15,15,10],meses:6,meta:0,ini:0,cot:28.24};
+let cfg={...DEF},raw=[],items=[],pg='ini',col=null,ready=false,charts=[],sc=[];
+let J={ini:100000,ap:30000,on:1,tx:10,tu:'a',n:10,nu:'a'};
+const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('#mes').value=today.slice(0,7);
+const M=()=>$('#mes').value||today.slice(0,7),f=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:cfg.moeda,currencyDisplay:'narrowSymbol'}),pct=v=>(isFinite(v)?v:0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const cx=(v,de,para=cfg.moeda)=>de===para?+v||0:Math.round((para==='JPY'?v*cfg.cot:v/cfg.cot)*100)/100||0;
+const vw=x=>{const o={...x},m=x.mo||'JPY';['valor','atual','alvo','guard','mensal'].forEach(k=>{if(k in o)o[k]=cx(o[k],m)});if(o.ap)o.ap=o.ap.map(a=>({...a,valor:cx(a.valor,a.mo||m)}));return o};
+const sum=(a,k='valor')=>a.reduce((s,x)=>s+(+x[k]||0),0),of=k=>items.filter(x=>x.k===k).sort((a,b)=>String(b.data).localeCompare(a.data));
+const add=(m,n)=>{const d=new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1));return d.toISOString().slice(0,7)};
+const inM=(x,m)=>x.data?.slice(0,7)===m||(x.rec==='Sim'&&x.data?.slice(0,7)<m&&m<=today.slice(0,7)&&(!x.fim||m<=x.fim.slice(0,7)));
+const invested=x=>(+x.valor||0)+sum(x.ap||[]);
+function mon(m){const R=of('ren').filter(x=>inM(x,m)),D=of('des').filter(x=>inM(x,m));
+const renda=sum(R),gasto=sum(D),inv=of('inv').reduce((s,x)=>s+(x.data?.startsWith(m)?+x.valor:0)+sum((x.ap||[]).filter(a=>a.data.startsWith(m))),0);
+const res=of('res').filter(x=>x.data.startsWith(m)).reduce((s,x)=>s+(x.tipo==='Retirada'?-1:1)*x.valor,0);
+const cat={};D.forEach(x=>cat[x.cat]=(cat[x.cat]||0)+ +x.valor);
+const s=l=>l.reduce((a,c)=>a+(cat[c]||0),0);
+return{R,D,renda,gasto,inv,res,cat,saldo:renda-gasto-inv-res,uso:[s(ESS),s(LAZ),inv,res,s(['Outros gastos'])]}}
+const reserva=()=>cx(cfg.ini,cfg.iniMo||'JPY')+of('res').reduce((s,x)=>s+(x.tipo==='Retirada'?-1:1)*x.valor,0);
+const essM=()=>{const v=[0,1,2].map(i=>mon(add(M(),-i)).uso[0]).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b)/v.length:0};
+const metaRes=()=>cx(cfg.meta,cfg.metaMo||'JPY')||essM()*cfg.meses;
+const carteira=()=>sum(of('inv'),'atual');
+const meses=d=>d?Math.max(1,(d.slice(0,4)-now.getFullYear())*12+(d.slice(5,7)-1-now.getMonth())):1;
+const need=x=>Math.max(0,x.alvo-(x.guard||0))/meses(x.data);
+function fv(p){const i=p.tu==='a'?Math.pow(1+p.tx/100,1/12)-1:p.tx/100,n=Math.min(1200,Math.round(p.nu==='a'?p.n*12:+p.n)),ap=p.on?+p.ap:0;let t=+p.ini,inv=+p.ini;const h=[[0,inv,t]];for(let k=1;k<=n;k++){t=t*(1+i)+ap;inv+=ap;h.push([k,inv,t])}return{t,inv,h,n}}
+const kpi=(n,v,s='')=>`<div class="k"><span class="m">${n}</span><b>${v}</b><small>${s}</small></div>`;
+const card=(t,h)=>`<div class="k"><h2>${t}</h2>${h}</div>`,cv=id=>`<div class="ch"><canvas id="${id}"></canvas></div>`;
+const bar=(p,c='a')=>`<div class="bar"><i style="width:${Math.min(100,Math.max(0,p||0))}%;background:var(--${c})"></i></div>`;
+const tbl=(h,r)=>r.length?`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(l=>`<tr>${l.map((x,i)=>`<td data-h="${h[i]}">${x}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="m">Nada por aqui ainda. Use o botão de adicionar.</p>';
+const acts=x=>`<button data-ed="${esc(x.id)}" aria-label="Editar">✏️</button> <button data-del="${esc(x.id)}" aria-label="Excluir">🗑️</button>`;
+const nb=(k,t)=>`<button class="p" data-new="${k}">+ ${t}</button>`,dt=d=>d?esc(d.split('-').reverse().join('/')):'';
+function chart(id,type,labels,sets,stack){const e=document.getElementById(id);if(!e||!window.Chart)return;const col=['#0b8a82','#d29a35','#5677b8','#b4584c','#7b9e4f','#8a6bb0','#50a6c2','#96807a'];
+Chart.defaults.color=getComputedStyle(document.body).color;
+charts.push(new Chart(e,{type,data:{labels,datasets:sets.map((s,i)=>({label:s[0],data:s[1],backgroundColor:type==='doughnut'?col:col[i%8],borderColor:type==='line'?col[i%8]:'transparent',pointRadius:0}))},options:{maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},plugins:{tooltip:{callbacks:{label:c=>(c.dataset.label||c.label)+': '+f(c.raw)}}},scales:type==='doughnut'?{}:{x:{stacked:!!stack},y:{stacked:!!stack}}}}))}
+function tips(m){const t=[];if(!m.renda)return['Cadastre sua renda do mês para receber análises.'];
+m.uso.forEach((u,i)=>{const lim=m.renda*cfg.pc[i]/100;if(i===2||i===3)return;if(u>lim)t.push(`🔴 Você passou o limite de ${BK[i]} em ${f(u-lim)}.`);else if(lim&&u>lim*.8)t.push(`🟡 ${BK[i]}: ${pct(u/lim*100)} do limite usado.`)});
+if(m.saldo>0)t.push(`💡 Há ${f(m.saldo)} livres neste mês que você pode poupar.`);else if(m.saldo<0)t.push(`🔴 Suas saídas superam a renda em ${f(-m.saldo)}.`);
+const top=Object.entries(m.cat).sort((a,b)=>b[1]-a[1])[0];if(top)t.push(`Maior gasto: ${esc(top[0])}, ${f(top[1])} (${pct(top[1]/m.renda*100)} da renda).`);
+if(reserva()<metaRes())t.push(`🛟 Reserva abaixo da meta: faltam ${f(metaRes()-reserva())}.`);
+const ap=m.inv||m.renda*cfg.pc[2]/100,s=fv({...J,ini:carteira(),ap,on:1,n:10,nu:'a'});t.push(`📈 Investindo ${f(ap)} por mês, em 10 anos você teria ${f(s.t)} (hipótese de ${pct(+J.tx)} ${J.tu==='a'?'ao ano':'ao mês'}, sem garantia).`);return t}
+function plano(m){return BK.map((n,i)=>{const lim=m.renda*cfg.pc[i]/100,u=m.uso[i],p=lim?u/lim*100:u?100:0,goal=i===2||i===3;return`<div>${n} (${pct(+cfg.pc[i])})<br><small>${f(u)} de ${f(lim)}. ${u>lim?'Acima em '+f(u-lim):(goal?'Falta guardar ':'Disponível ')+f(lim-u)}</small>${bar(p,goal?'a':p>100?'r':p>80?'y':'a')}</div>`}).join('')}
+function period(n){return Array.from({length:n},(_,i)=>add(M(),i-n+1)).map(k=>{const m=mon(k),end=x=>x.data?.slice(0,7)<=k;
+const pat=cx(cfg.ini,cfg.iniMo||'JPY')+of('res').filter(end).reduce((s,x)=>s+(x.tipo==='Retirada'?-1:1)*x.valor,0)+of('inv').filter(end).reduce((s,x)=>s+ +x.valor+sum((x.ap||[]).filter(end)),0);
+return[k.split('-').reverse().join('/'),m.renda,m.gasto,m.renda-m.gasto,m.inv,pat,m.cat]})}
+let RN=6;const HD=['Mês','Renda','Despesas','Economizado','Investido','Patrimônio aportado'];
+const LD={mo:'BRL',renda:5000,idade:30,fim:50,extra:0,ap:0,cons:4,mod:6,otm:8,inf:3,sw:4,fee:0,ir:0,res:0,per:20,sim:750000};
+const LM=['renda','extra','ap','sim'],SN=[['cons','Conservador'],['mod','Moderado'],['otm','Otimista']];
+function LB(){const L={...LD,...cfg.lib};LM.forEach(k=>L[k]=cx(L[k],L.mo));
+const P=carteira()+L.extra+(+L.res?reserva():0),R=[0,1,2].map(i=>mon(add(M(),-i))),avg=a=>{const v=a.filter(x=>x>0);return v.length?v.reduce((s,x)=>s+x)/v.length:0};
+const auto=avg(R.map(m=>m.inv))||mon(M()).renda*cfg.pc[2]/100,ap=L.ap||auto,gasto=avg(R.map(m=>m.gasto));
+const rate=r=>Math.pow((1+((1+r/100)/(1+L.fee/100)-1)*(1-L.ir/100))/(1+L.inf/100),1/12)-1;
+const path=(r,n,a=ap)=>{const i=rate(r);let v=P;const h=[v];for(let k=1;k<=n;k++){v=v*(1+i)+a;h.push(v)}return h};
+const sw=Math.max(.1,L.sw),alvo=L.renda*1200/sw,N=Math.max(1,Math.round((L.fim-L.idade)*12));
+const pmt=(t=alvo,n=N)=>{const i=rate(L.mod),g=Math.pow(1+i,n);return Math.max(0,Math.abs(i)<1e-9?(t-P)/n:(t-P*g)*i/(g-1))};
+const reach=(a=ap,t=alvo)=>{const k=path(L.mod,1200,a).findIndex(v=>v>=t);return k<0?null:k};
+return{L,P,ap,gasto,alvo,N,sw,path,pmt,reach,inf:n=>Math.pow(1+L.inf/100,n/12)}}
+const dur=k=>k===null?'Mais de 100 anos':Math.floor(k/12)+' anos e '+k%12+' meses';
+function libView(){const s=LB(),{L,P,ap,alvo,N,sw}=s,k=s.reach(),p=alvo?P/alvo*100:0,need=s.pmt(),I=s.inf(N),age=n=>(L.idade+n/12).toLocaleString('pt-BR',{maximumFractionDigits:1});
+const inp=(key,t)=>`<label>${t}<input type="number" step="any" min="0" data-l="${key}" value="${+L[key]}"></label>`;
+const k10=s.reach(ap*1.1),g=of('met').reduce((a,x)=>a+need0(x),0),m=mon(M());
+const tip=[`Para atingir a liberdade em ${dur(N)}, invista ${f(need)} por mês (valores de hoje).`,`Seu patrimônio representa ${pct(p)} do necessário.`,k===null?'No ritmo atual, a meta não é alcançada em 100 anos. Aumente os aportes ou revise a renda desejada.':`No ritmo atual, você chega lá aos ${age(k)} anos.`];
+if(k!==null&&k10!==null&&k>k10)tip.push(`Aportando 10% a mais, você antecipa a meta em ${dur(k-k10)}.`);
+if(s.gasto)tip.push(`Seus gastos médios (${f(s.gasto)}) exigem ${f(s.gasto*1200/sw)}${s.gasto>L.renda?', mais do que a renda desejada cobre':''}.`);
+if(g&&need+g>m.renda-m.gasto)tip.push(`Atenção: aporte necessário mais metas (${f(g)}/mês) superam o que sobra da renda deste mês.`);
+return`<div class="g">${kpi('Patrimônio necessário',f(alvo),'Em valores de hoje')}${kpi('Patrimônio atual',f(P),+L.res?'Inclui a reserva':'Sem a reserva')}${kpi('Percentual alcançado',pct(p))}${kpi('Renda passiva desejada',f(L.renda),'por mês')}${kpi('Tempo até a meta',dur(k),'no ritmo atual')}</div>
+${card(ap>=need?'✅ Você está no caminho certo':'⚠️ Aporte abaixo do necessário',bar(p)+`Faltam <b>${f(Math.max(0,alvo-P))}</b>. Aporte atual: ${f(ap)}. Necessário para parar aos ${L.fim} anos: ${f(need)} por mês.`)}
+<div class="g w">${card('Seu plano',`<div class="g">${inp('renda','Renda mensal desejada (hoje)')}${inp('idade','Idade atual')}${inp('fim','Idade para parar')}${inp('ap','Aporte mensal (0 = automático)')}${inp('extra','Investido fora da carteira')}${inp('cons','Conservador (% a.a.)')}${inp('mod','Moderado / esperado (% a.a.)')}${inp('otm','Otimista (% a.a.)')}${inp('inf','Inflação (% a.a.)')}${inp('sw','Retirada anual (%)')}${inp('fee','Taxas (% a.a.)')}${inp('ir','Imposto sobre ganhos (%)')}${inp('res','Incluir reserva? (1 sim, 0 não)')}</div><button class="p" id="lsave">Atualizar simulação</button> <button id="ljur">Abrir nos juros compostos</button>`)}${card('Análise',tip.map(t=>`<p>${t}</p>`).join(''))}</div>
+${card('Taxas de retirada',tbl(['Retirada','Patrimônio (hoje)',`Nominal aos ${L.fim}`,'Aporte mensal'],[3,3.5,4,5].map(w=>{const t=L.renda*1200/w;return[pct(w),f(t),f(t*I),f(s.pmt(t))]}))+'<small>A taxa de retirada é uma hipótese de planejamento, não uma garantia de renda permanente.</small>')}
+<div class="g w">${card('Aposentadoria aos '+L.fim,`<p>Acumular ${f(alvo)} em valores de hoje, ou ${f(alvo*I)} nominais.</p><p>Renda de ${f(L.renda)} hoje equivalerá a ${f(L.renda*I)} por mês.</p><p>Sem correção, ${f(L.renda)} compraria só o equivalente a ${f(L.renda/I)} de hoje.</p>`)}${card('Cenários aos '+L.fim,tbl(['Cenário','Hoje','Nominal','Aportes nom.','Rendimentos nom.','Renda/mês (hoje)'],SN.map(([key,n])=>{const v=s.path(L[key],N)[N];let a=P;for(let i=1;i<=N;i++)a+=ap*s.inf(i);return[n,f(v),f(v*I),f(a),f(v*I-a),f(v*sw/1200)]})))}</div>
+${card('Renda passiva por patrimônio',inp('sim','Simular outro patrimônio')+tbl(['Patrimônio (hoje)','Por mês','Por ano',`Nominal/mês aos ${L.fim}`,'Tempo até lá'],[...[1e5,25e4,5e5,1e6,2e6,5e6].map(v=>cx(v,'BRL')),L.sim].map(v=>[f(v),f(v*sw/1200),f(v*sw/100),f(v*sw/1200*I),dur(s.reach(ap,v))]))+`<small>Retirada de ${pct(sw)} ao ano. Patrimônio necessário para sua renda: ${f(alvo)}.</small>`)}
+<p><label>Período dos gráficos<select id="lper">${[5,10,15,20,25,30].map(n=>`<option value="${n}" ${n==L.per?'selected':''}>${n} anos</option>`).join('')}</select></label></p><div class="g w">${card('Patrimônio nos três cenários (hoje)',cv('l1'))}${card('Aportes e rendimentos (moderado)',cv('l2'))}${card('Percentual da meta',cv('l3'))}${card('Renda passiva mensal (hoje)',cv('l4'))}</div><p class="m">Projeções matemáticas, sem garantia de rendimento. Cálculo em valores de hoje, com juros reais mensais e aportes no fim do mês, reajustados pela inflação. Nominal = valor de hoje × inflação acumulada. Taxas e impostos são uma aproximação anual.</p>`}
+const need0=x=>need(x);
+function libCharts(){const s=LB(),Y=+s.L.per,at=h=>Array.from({length:Y+1},(_,y)=>h[y*12]),lab=at(s.path(0,Y*12)).map((_,y)=>y+'a'),H=SN.map(([k])=>at(s.path(s.L[k],Y*12))),a=lab.map((_,y)=>s.P+s.ap*12*y);
+chart('l1','line',lab,SN.map((n,i)=>[n[1],H[i]]));chart('l2','bar',lab,[['Aportes',a],['Rendimentos',H[1].map((v,y)=>v-a[y])]],1);chart('l3','line',lab,[['% da meta',H[1].map(v=>s.alvo?v/s.alvo*100:0)]]);chart('l4','line',lab,[['Renda mensal',H[1].map(v=>v*s.sw/1200)]]);
+const c=charts.at(-2);if(c){c.options.plugins.tooltip.callbacks.label=x=>pct(x.raw);c.update()}}
+function libSave(){const L=LB().L;document.querySelectorAll('[data-l]').forEach(i=>L[i.dataset.l]=Math.max(0,+i.value));L.per=+($('#lper')?.value||L.per);L.mo=cfg.moeda;cfg.lib=L;document.activeElement?.blur();put('cfg')}
+function view(){if(pg==='lib')return libView();const m=mon(M()),rs=reserva(),pat=rs+carteira();
+if(pg==='ini'){const out=m.gasto+m.inv+Math.max(0,m.res),base=Math.max(m.renda,out)||1;return`<div class="g">${kpi('Saldo disponível',f(m.saldo))}${kpi('Renda do mês',f(m.renda),'Salário '+f(sum(m.R.filter(x=>x.tipo==='Salário')))+' · Extra '+f(sum(m.R.filter(x=>x.tipo!=='Salário'))))}${kpi('Gastos',f(m.gasto))}${kpi('Patrimônio',f(pat),'Reserva + investimentos')}${kpi('Investido no mês',f(m.inv))}${kpi('Reserva de emergência',f(rs),'No mês: '+f(m.res))}</div>
+${card('Para onde foi o dinheiro',`<div class="bar" style="height:28px"><i style="width:${m.gasto/base*100}%;background:var(--r)"></i><i style="width:${m.inv/base*100}%;background:#5677b8"></i><i style="width:${Math.max(0,m.res)/base*100}%;background:var(--y)"></i><i style="width:${Math.max(0,m.saldo)/base*100}%;background:var(--a)"></i></div>Entrou ${f(m.renda)}. Saiu em gastos ${f(m.gasto)} (vermelho), investido ${f(m.inv)} (azul), reserva ${f(m.res)} (amarelo). Sobrou ${f(m.saldo)} (verde).`)}
+<div class="g w">${card('Distribuição',cv('c1'))}${card('Análise automática',tips(m).map(x=>`<p>${x}</p>`).join(''))}${card('Orçamento do mês',plano(m))}</div>`}
+if(pg==='ren')return`<p>${nb('ren','Renda')}</p>${card('Recebimentos do mês: '+f(m.renda),tbl(['Nome','Tipo','Data','Valor',''],m.R.map(x=>[esc(x.nome),esc(x.tipo),dt(x.data),f(x.valor),acts(x)])))}<div class="g w">${card('Histórico de 12 meses',cv('c1'))}</div>`;
+if(pg==='des')return`<p>${nb('des','Despesa')}</p>${card('Despesas do mês: '+f(m.gasto),tbl(['Nome','Categoria','Data','Valor','Tipo',''],m.D.map(x=>[esc(x.nome)+(x.desc?`<br><small>${esc(x.desc)}</small>`:''),esc(x.cat),dt(x.data),f(x.valor),x.rec==='Sim'?'Fixa':'Variável',acts(x)])))}<div class="g w">${card('Por categoria',cv('c1'))}${card('Últimos 12 meses',cv('c2'))}</div>`;
+if(pg==='pla')return`<div class="g w">${card('Porcentagens (total 100%)',BK.map((n,i)=>`<label>${n}<input type="number" min="0" max="100" class="pc" value="${+cfg.pc[i]}"></label>`).join('')+'<p><button class="p" id="spc">Salvar plano</button> <span id="msg"></span></p>')}${card('Limites sobre '+f(m.renda),plano(m))}</div>`;
+if(pg==='res'){const g=metaRes(),e=essM();return`<div class="g">${kpi('Guardado',f(rs))}${kpi('Meta',f(g),cfg.meta?'Definida por você':'Sugerida: '+cfg.meses+' meses essenciais')}${kpi('Cobertura',e?(rs/e).toLocaleString('pt-BR',{maximumFractionDigits:1})+' meses':'Sem gastos ainda')}</div>${card(pct(g?rs/g*100:0)+' da meta',bar(g?rs/g*100:0))}<div class="g">${['ini:Já guardado antes dos lançamentos','meses:Meses de cobertura','meta:Meta fixa (0 = automática)'].map(s=>{const[k,n]=s.split(':');return`<label>${n}<input type="number" min="0" data-cfg="${k}" value="${k==='meses'?+cfg[k]:cx(cfg[k],cfg[k+'Mo']||'JPY')}"></label>`}).join('')}</div><p>${nb('res','Depósito ou retirada')}</p>${card('Movimentações',tbl(['Data','Tipo','Valor',''],of('res').map(x=>[dt(x.data),esc(x.tipo),f(x.valor),acts(x)])))}`}
+if(pg==='inv'){const L=of('inv'),ti=L.reduce((s,x)=>s+invested(x),0),c=carteira();return`<div class="g">${kpi('Investido',f(ti))}${kpi('Valor atual',f(c),'Atualizado manualmente')}${kpi('Lucro ou prejuízo',f(c-ti),pct(ti?(c-ti)/ti*100:0))}</div><p>${nb('inv','Investimento')}</p>${card('Carteira',tbl(['Nome','Tipo','Data','Investido','Atual','Resultado','Estimada a.a.','Parte',''],L.map(x=>[esc(x.nome),esc(x.tipo),dt(x.data),f(invested(x)),f(x.atual),f(x.atual-invested(x)),pct(+x.rent),pct(c?x.atual/c*100:0),`<button data-ap="${esc(x.id)}">+ Aporte</button> `+acts(x)])))}<div class="g w">${card('Participação',cv('c1'))}${card('Total aportado (12 meses, com reserva)',cv('c2'))}</div>`}
+if(pg==='jur'){const s=fv(J),i=(k,n)=>`<label>${n}<input type="number" min="0" step="any" data-j="${k}" value="${+J[k]}"></label>`,o=(k,n,a)=>`<label>${n}<select data-j="${k}">${a.map(([v,t])=>`<option value="${v}" ${J[k]==v?'selected':''}>${t}</option>`).join('')}</select></label>`;return`<div class="g">${i('ini','Valor inicial')}${o('on','Aportes mensais',[[1,'Ativados'],[0,'Desativados']])}${i('ap','Aporte mensal')}${i('tx','Taxa (%)')}${o('tu','Taxa por',[['a','Ano'],['m','Mês']])}${i('n','Tempo')}${o('nu','Tempo em',[['a','Anos'],['m','Meses']])}</div><div class="g">${kpi('Patrimônio final',f(s.t))}${kpi('Total investido',f(s.inv))}${kpi('Juros recebidos',f(s.t-s.inv))}${kpi('Rentabilidade acumulada',pct(s.inv?(s.t/s.inv-1)*100:0))}</div>${card('Investido e juros',cv('c1'))}<p><button class="p" id="addsc">Guardar cenário para comparar</button> ${sc.length?'<button id="clr">Limpar</button>':''}</p>${sc.length?card('Comparação',tbl(['Cenário','Inicial','Aporte','Taxa','Meses','Final','Juros'],sc.map((p,k)=>{const r=fv(p);return[k+1,f(p.ini),f(p.on?p.ap:0),pct(+p.tx)+(p.tu==='a'?' a.a.':' a.m.'),r.n,f(r.t),f(r.t-r.inv)]}))+cv('c2')):''}<p class="m">Simulação antes de impostos, taxas e inflação. Aportes ao fim de cada mês.</p>`}
+if(pg==='met')return`<p>${nb('met','Meta')}</p><div class="g w">${of('met').map(x=>card(esc(x.nome),`${f(x.guard)} de ${f(x.alvo)} até ${dt(x.data)}${bar(x.guard/x.alvo*100)}Guarde <b>${f(need(x))}</b> por mês (${meses(x.data)} meses, sem contar juros).<br><small>Seu plano: ${f(x.mensal)} por mês${x.mensal<need(x)?', abaixo do necessário':''}</small><p>${acts(x)}</p>`)).join('')||'<p class="m">Crie sua primeira meta: carro, casa, viagem, independência financeira.</p>'}</div>`;
+if(pg==='rel'){const P=period(RN),C={};P.forEach(r=>Object.entries(r[6]).forEach(([k,v])=>C[k]=(C[k]||0)+v));return`<p><select id="rn">${[[1,'Mensal'],[6,'Semestral'],[12,'Anual']].map(([v,t])=>`<option value="${v}" ${v===RN?'selected':''}>${t}</option>`).join('')}</select> <button id="pdf">Exportar PDF</button> <button id="xls">Exportar Excel</button></p>${card('Até '+M().split('-').reverse().join('/'),tbl(HD,[...P.map(r=>[r[0],...r.slice(1,6).map(f)]),['Total',...[1,2,3,4].map(i=>f(P.reduce((s,r)=>s+r[i],0))),f(P.at(-1)[5])]]))}<div class="g w">${card('Comparação e patrimônio',cv('c1'))}${card('Maiores gastos',tbl(['Categoria','Total'],Object.entries(C).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),f(v)])))}</div>`}
+return`<div class="g w">${card('Preferências',`<label>Moeda<select data-cfg="moeda">${['JPY','BRL'].map(x=>`<option ${x===cfg.moeda?'selected':''}>${x}</option>`).join('')}</select></label><label>Tema<select data-cfg="tema">${[['','Automático'],['light','Claro'],['dark','Escuro']].map(([v,t])=>`<option value="${v}" ${v===cfg.tema?'selected':''}>${t}</option>`).join('')}</select></label><small>Os valores são convertidos pela cotação informada no topo.</small>`)}${card('Backup',`<p><button id="bk">Baixar backup</button></p><label>Restaurar backup (acrescenta e atualiza)<input type="file" id="rest" accept=".json"></label>`)}</div>`}
+function draw(){if(!['BRL','JPY'].includes(cfg.moeda))cfg.moeda='JPY';items=raw.map(vw);document.documentElement.dataset.theme=cfg.tema;$('#moe').value=cfg.moeda;$('#cot').value=cfg.cot;charts.forEach(c=>c.destroy());charts=[];
+$('nav').innerHTML=Object.entries(PG).map(([k,v])=>`<button data-pg="${k}" class="${k===pg?'on':''}"><span>${v.slice(0,v.indexOf(' '))}</span>${v.slice(v.indexOf(' '))}</button>`).join('');
+$('h1').textContent=PG[pg].slice(PG[pg].indexOf(' ')+1);$('#v').innerHTML=view();
+const m=mon(M()),P=period(pg==='rel'?RN:12),L=P.map(r=>r[0]),cats=Object.keys(m.cat);
+if(pg==='lib')libCharts();if(pg==='ini')chart('c1','doughnut',['Gastos','Investido','Reserva','Saldo'],[['',[m.gasto,m.inv,Math.max(0,m.res),Math.max(0,m.saldo)]]]);
+if(pg==='ren')chart('c1','bar',L,[['Renda',P.map(r=>r[1])]]);
+if(pg==='des'){chart('c1','doughnut',cats,[['',cats.map(c=>m.cat[c])]]);chart('c2','bar',L,[['Despesas',P.map(r=>r[2])]])}
+if(pg==='inv'){const I=of('inv');chart('c1','doughnut',I.map(x=>x.nome),[['',I.map(x=>x.atual)]]);chart('c2','line',L,[['Aportado',P.map(r=>r[5])]])}
+if(pg==='rel')chart('c1','bar',L,[1,2,4,5].map(i=>[HD[i],P.map(r=>r[i])]));
+if(pg==='jur'){const s=fv(J),lab=h=>h.map(x=>x[0]+'m');chart('c1','bar',lab(s.h),[['Investido',s.h.map(x=>x[1])],['Juros',s.h.map(x=>x[2]-x[1])]],1);
+if(sc.length){const R=sc.map(fv),long=R.reduce((a,b)=>b.n>a.n?b:a);chart('c2','line',lab(long.h),R.map((r,k)=>['Cenário '+(k+1),r.h.map(x=>x[2])]))}}}
+function status(t){$('#st').textContent=t}
+function local(){try{localStorage.setItem('fin',JSON.stringify({cfg,items:raw}))}catch(e){status('Não foi possível salvar neste navegador. Baixe um backup.')}}
+async function put(x,del){if(!ready)return status('Aguarde o carregamento antes de salvar.');
+if(x==='cfg'){if(col)try{await col.doc('cfg').set({...cfg})}catch(e){status('Falha ao salvar. Tente de novo.')}else local();return draw()}
+raw=raw.filter(i=>i.id!==x.id);if(!del)raw.push(x);draw();
+if(!col)return local();try{const d=col.doc(x.id);del?await d.delete():await d.set(x)}catch(e){status('Falha ao salvar. Tente de novo.')}}
+const F={ren:['nome:Nome','tipo:Tipo:Salário|Horas extras|Trabalho adicional|Investimentos|Outras','valor:Valor:n','data:Data:d','rec:Repete todo mês:Não|Sim','fim:Repetir até (opcional):o'],
+des:['nome:Nome','cat:Categoria:'+CATS.join('|'),'valor:Valor:n','data:Data:d','desc:Descrição (opcional):t?','rec:Recorrente (fixa):Não|Sim','fim:Repetir até (opcional):o'],
+res:['tipo:Tipo:Depósito|Retirada','valor:Valor:n','data:Data:d'],
+inv:['nome:Nome','tipo:Tipo:Renda fixa|CDB|Tesouro Direto|Fundos imobiliários|Ações|ETFs|Criptomoedas|Outros','valor:Valor investido inicial:n','data:Data:d','rent:Rentabilidade estimada (% ao ano):n','atual:Valor atual:n'],
+met:['nome:Objetivo','alvo:Valor desejado:n','guard:Já guardado:n','data:Prazo:d','mensal:Quanto pretendo guardar por mês:n'],
+ap:['valor:Valor do aporte:n','data:Data:d']};
+function form(k,x={},done){$('dialog div').innerHTML=`<form method="dialog"><h2>${x.id?'Editar':'Adicionar'}</h2>${[...F[k],'mo:Moeda em que digitou o valor:JPY|BRL'].map(s=>{const[n,l,t]=s.split(':'),v=x[n]??(t==='d'?today:'');return`<label>${l}${t?.includes('|')?`<select name="${n}">${t.split('|').map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${n}" value="${esc(v)}" type="${t==='n'?'number':t==='d'||t==='o'?'date':'text'}" ${t==='n'?'step="0.01" min="0"':''} ${t==='o'||t==='t?'?'':'required'}>`}</label>`}).join('')}<p><button class="p">Salvar</button> <button type="button" id="x">Cancelar</button></p></form>`;
+$('dialog').showModal();$('#x').onclick=()=>$('dialog').close();
+$('dialog form').onsubmit=e=>{const o=Object.fromEntries(new FormData(e.target));F[k].forEach(s=>{const[n,,t]=s.split(':');if(t==='n')o[n]=+o[n]});done(o)}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function save(name,data){const d=window.claude&&await claude.use('downloads');try{if(d)await d.save({filename:name,data});else status('Download indisponível nesta visualização.')}catch(e){status('Download não concluído.')}}
+let armed;
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,x=raw.find(i=>i.id===(d.ed||d.del||d.ap));
+if(d.pg){pg=d.pg;draw();scrollTo(0,0)}
+else if(d.new)form(d.new,{mo:cfg.moeda},o=>put({...o,id:uid(),k:d.new}));
+else if(d.ed)form(x.k,{mo:'JPY',...x},o=>put({...x,...o}));
+else if(d.ap)form('ap',{mo:cfg.moeda},o=>put({...x,ap:[...(x.ap||[]),o],atual:(+x.atual||0)+cx(o.valor,o.mo,x.mo||'JPY')}));
+else if(d.del){if(armed===d.del)put(x,true);else{armed=d.del;b.textContent='Excluir?'}}
+else if(b.id==='spc'){const p=[...document.querySelectorAll('.pc')].map(i=>+i.value),t=p.reduce((a,c)=>a+c);if(Math.abs(t-100)>.01)$('#msg').textContent='O total está em '+t+'%. Ajuste para 100%.';else{cfg.pc=p;b.blur();put('cfg')}}
+else if(b.id==='addsc'){sc=[...sc,{...J}].slice(-4);draw()}else if(b.id==='clr'){sc=[];draw()}
+else if(b.id==='lsave')libSave();else if(b.id==='ljur'){const s=LB();J={ini:s.P,ap:s.ap,on:1,tx:s.L.mod,tu:'a',n:s.N/12,nu:'a'};pg='jur';draw();scrollTo(0,0)}
+else if(b.id==='bk')save('backup-financas.json',JSON.stringify({cfg,items:raw}));
+else if(b.id==='xls'){const w=XLSX.utils.book_new(),s=(n,a)=>XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(a),n);s('Resumo',[HD,...period(RN).map(r=>r.slice(0,6))]);s('Despesas',[['Mês','Nome','Categoria','Valor'],...period(RN).flatMap(r=>{const k=r[0].split('/').reverse().join('-');return mon(k).D.map(x=>[r[0],x.nome,x.cat,x.valor])})]);save('relatorio.xlsx',new Blob([XLSX.write(w,{type:'array',bookType:'xlsx'})]))}
+else if(b.id==='pdf'){const p=new jspdf.jsPDF();let y=15;const line=t=>{if(y>280){p.addPage();y=15}p.text(t.replace(/\u00a0/g,' '),14,y);y+=7};line('Relatório financeiro');p.setFontSize(11);period(RN).forEach(r=>{y+=3;line(r[0]);[1,2,3,4,5].forEach(i=>line(HD[i]+': '+f(r[i])));Object.entries(r[6]).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([k,v])=>line('  '+k+': '+f(v)))});save('relatorio.pdf',p.output('blob'))}};
+document.onchange=async e=>{const t=e.target,d=t.dataset;
+if(t.id==='lper'||d.l==='sim')libSave();else if(t.id==='mes')draw();else if(t.id==='rn'){RN=+t.value;draw()}
+else if(d.j){J[d.j]=d.j==='tu'||d.j==='nu'?t.value:Math.max(0,+t.value);setTimeout(draw,0)}
+else if(d.cfg){const k=d.cfg,v=k==='moeda'||k==='tema'?t.value:Math.max(0,+t.value);t.blur();if(k==='cot'&&!v)return draw();if(k==='moeda'){const c=p=>({...p,ini:cx(p.ini,cfg.moeda,v),ap:cx(p.ap,cfg.moeda,v)});J=c(J);sc=sc.map(c)}cfg[k]=v;if(k==='ini'||k==='meta')cfg[k+'Mo']=cfg.moeda;put('cfg')}
+else if(t.id==='rest'&&ready)try{const b=JSON.parse(await t.files[0].text());const ok=b.items.filter(x=>F[x.k]&&/^[\w-]+$/.test(x.id)&&x.id!=='cfg');cfg={...DEF,...b.cfg};if(!['BRL','JPY'].includes(cfg.moeda))cfg.moeda='JPY';t.blur();await put('cfg');for(const x of ok)await put(x);status('Backup restaurado.')}catch(err){status('Arquivo de backup inválido.')}};
+(async()=>{draw();let db=null,id=null;try{if(window.claude){db=await claude.use('db');const u=await claude.use('user');id=u&&await u.id()}}catch(e){}
+if(db&&id){col=db.collection('data/users/'+id);col.onSnapshot(s=>{const all=s.docs.map(d=>({id:d.id,v:{...d.data()}}));cfg={...DEF,...all.find(a=>a.id==='cfg')?.v};raw=all.filter(a=>a.id!=='cfg').map(a=>({...a.v,id:a.id}));ready=true;status('Dados privados, salvos na sua conta.');if(!$('dialog').open&&!$('#v').contains(document.activeElement?.matches('input,select')?document.activeElement:null))draw()},()=>status('Não foi possível carregar seus dados. Recarregue a página.'))}
+else{try{const s=JSON.parse(localStorage.getItem('fin'));if(s){cfg={...DEF,...s.cfg};raw=s.items||[]}}catch(e){}ready=true;status('Dados salvos apenas neste navegador. Faça backups.');draw()}})();
+</script></body></html>
